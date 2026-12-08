@@ -1,28 +1,28 @@
 const STEPS = [
   {
     number: '01',
-    title: 'Conceito e Preparação',
+    title: 'Antes do clique',
     description:
-      'Alinhamos o estilo do ensaio, referências, paleta de roupas e o melhor horário de luz antes do dia das fotos.',
+      'Conversamos sobre suas ideias, referências e expectativas. Planejamos cada detalhe para criar um ensaio que tenha a sua identidade.',
   },
   {
     number: '02',
-    title: 'O Ensaio com Direção Leve',
+    title: 'O momento de fotografar',
     description:
-      'Você não precisa saber posar — conduzo cada movimento de forma natural, calma e espontânea no seu ritmo.',
+      'Um ensaio leve, espontâneo e sem pressões. Com direção cuidadosa, você fica à vontade para ser quem realmente é.',
   },
   {
     number: '03',
-    title: 'Curadoria e Entrega',
+    title: 'Suas memórias, reveladas',
     description:
-      'Cada imagem passa por seleção criteriosa e tratamento editorial fiel às cores naturais, entregue em galeria online privada.',
+      'As imagens passam por uma curadoria especial e tratamento cuidadoso, preservando a naturalidade de cada momento. A entrega acontece em uma galeria online privada.',
   },
 ]
 
 export default function HowItWorks() {
   return (
     <section
-      aria-label="Como funciona o ensaio"
+      aria-label="Cada detalhe importa."
       className="bg-[#FFFFFF] text-[#181715] border-t border-[#E8E6E1]"
     >
       <div className="mx-auto max-w-[1440px] px-5 sm:px-8 md:px-12 py-16 sm:py-24">
@@ -37,8 +37,7 @@ export default function HowItWorks() {
           </div>
 
           <p className="font-sans font-light text-xs sm:text-sm text-[#5C5954] max-w-sm leading-relaxed">
-            Um processo simples e cuidadoso pensado para você aproveitar o
-            momento com leveza.
+            Do primeiro contato à entrega das fotografias, tudo é pensado para que você aproveite a experiência de forma leve e natural.
           </p>
         </div>
 

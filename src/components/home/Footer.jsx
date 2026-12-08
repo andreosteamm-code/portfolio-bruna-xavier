@@ -7,7 +7,7 @@ export default function Footer({ settings }) {
     normalizeSocialUrl(settings?.instagram_url, 'https://instagram.com/') ||
     'https://instagram.com/brunaxavierfotografa'
   const tiktokHref =
-    normalizeSocialUrl(settings?.tiktok_url, 'https://tiktok.com/@') ||
+    normalizeSocialUrl(settings?.tiktok_url, 'https://www.tiktok.com/@brunaxavierfotografa?_r=1&_t=ZS-9C43X0ih4ic') ||
     'https://tiktok.com/'
   const whatsappHref = buildWhatsAppUrl(
     settings?.whatsapp_number,

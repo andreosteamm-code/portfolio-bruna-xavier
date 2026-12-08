@@ -8,7 +8,7 @@ export default function Footer({ settings }) {
     'https://instagram.com/brunaxavierfotografa'
   const tiktokHref =
     normalizeSocialUrl(settings?.tiktok_url, 'https://www.tiktok.com/@brunaxavierfotografa?_r=1&_t=ZS-9C43X0ih4ic') ||
-    'https://tiktok.com/'
+    'https://www.tiktok.com/@brunaxavierfotografa?_r=1&_t=ZS-9C43X0ih4ic'
   const whatsappHref = buildWhatsAppUrl(
     settings?.whatsapp_number,
     `Oi ${photographerName.split(' ')[0]}! Vim pelo seu portfólio e gostaria de conversar sobre um ensaio.`

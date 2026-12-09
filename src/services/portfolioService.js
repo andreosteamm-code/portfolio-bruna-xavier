@@ -28,6 +28,7 @@ export async function getPortfolioData() {
             thumb_url,
             display_order,
             is_cover,
+            show_on_home,
             created_at,
             category:categories ( id, name, slug, display_order )
           `

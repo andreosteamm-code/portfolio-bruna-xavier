@@ -77,24 +77,26 @@ export default function CategoryManager({ categories, onRefresh, onNotify }) {
   return (
     <div className="max-w-3xl space-y-8">
       <div>
-        <h2 className="font-serif font-light text-3xl text-[#3D2E27]">Gerenciar Categorias</h2>
-        <p className="mt-1 text-xs text-[#5A463B]">
-          As categorias aparecem automaticamente no menu em cascata da Home e nos setores do livro 3D.
+        <h2 className="font-serif text-3xl font-light text-[#181715]">
+          Gerenciar Categorias
+        </h2>
+        <p className="mt-1 text-xs text-[#5C5954]">
+          As categorias aparecem automaticamente na barra de filtros e nos blocos da página inicial.
         </p>
       </div>
 
       {/* Formulário de nova categoria */}
       <form
         onSubmit={handleCreate}
-        className="bg-[#FDFBF7] border border-[#3D2E27]/12 p-5 sm:p-6 space-y-4"
+        className="space-y-4 border border-[#E8E6E1] bg-[#FFFFFF] p-5 sm:p-6"
       >
-        <p className="font-sans text-[10px] tracking-[0.26em] uppercase text-[#5A463B]">
+        <p className="font-sans text-[10px] uppercase tracking-[0.26em] text-[#5C5954]">
           Nova Categoria
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-[10px] tracking-[0.2em] uppercase text-[#5A463B] mb-1.5">
+            <label className="mb-1.5 block text-[10px] uppercase tracking-[0.2em] text-[#5C5954]">
               Nome
             </label>
             <input
@@ -106,12 +108,12 @@ export default function CategoryManager({ categories, onRefresh, onNotify }) {
                 setNewSlug(slugify(e.target.value))
               }}
               placeholder="Ex: Gestantes"
-              className="w-full bg-[#FAF5EE] border border-[#3D2E27]/20 px-3.5 py-2.5 text-sm text-[#3D2E27] focus:outline-none focus:border-[#3D2E27]"
+              className="w-full border border-[#E8E6E1] bg-[#FAF9F7] px-3.5 py-2.5 text-sm text-[#181715] focus:border-[#181715] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-[10px] tracking-[0.2em] uppercase text-[#5A463B] mb-1.5">
+            <label className="mb-1.5 block text-[10px] uppercase tracking-[0.2em] text-[#5C5954]">
               Slug (URL / identificador)
             </label>
             <input
@@ -119,7 +121,7 @@ export default function CategoryManager({ categories, onRefresh, onNotify }) {
               value={newSlug}
               onChange={(e) => setNewSlug(slugify(e.target.value))}
               placeholder="gestantes"
-              className="w-full bg-[#FAF5EE] border border-[#3D2E27]/20 px-3.5 py-2.5 text-sm text-[#3D2E27] focus:outline-none focus:border-[#3D2E27]"
+              className="w-full border border-[#E8E6E1] bg-[#FAF9F7] px-3.5 py-2.5 text-sm text-[#181715] focus:border-[#181715] focus:outline-none"
             />
           </div>
         </div>
@@ -127,50 +129,60 @@ export default function CategoryManager({ categories, onRefresh, onNotify }) {
         <button
           type="submit"
           disabled={creating}
-          className="cursor-pointer border border-[#3D2E27] bg-[#3D2E27] text-[#FDFBF7] px-6 py-2.5 font-sans text-[10px] tracking-[0.24em] uppercase hover:bg-[#5A463B] disabled:opacity-50 transition-colors"
+          className="cursor-pointer border border-[#181715] bg-[#181715] px-6 py-2.5 font-sans text-[10px] uppercase tracking-[0.24em] text-[#FAF9F7] transition-colors hover:bg-[#4A4742] disabled:opacity-50"
         >
           {creating ? 'Criando...' : 'Adicionar Categoria'}
         </button>
       </form>
 
       {/* Listagem e edição das categorias */}
-      <div className="bg-[#FDFBF7] border border-[#3D2E27]/12 divide-y divide-[#3D2E27]/10">
+      <div className="divide-y divide-[#E8E6E1] border border-[#E8E6E1] bg-[#FFFFFF]">
         {categories.map((cat) => {
           const isEditing = editingId === cat.id
           const isSaving = savingId === cat.id
 
           return (
-            <div key={cat.id} className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center gap-4">
+            <div
+              key={cat.id}
+              className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:px-6"
+            >
               {isEditing ? (
-                <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
                   <input
                     type="text"
                     value={editForm.name}
-                    onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
-                    className="bg-[#FAF5EE] border border-[#3D2E27]/25 px-3 py-2 text-sm text-[#3D2E27]"
+                    onChange={(e) =>
+                      setEditForm((f) => ({ ...f, name: e.target.value }))
+                    }
+                    className="border border-[#E8E6E1] bg-[#FAF9F7] px-3 py-2 text-sm text-[#181715] focus:border-[#181715] focus:outline-none"
                   />
                   <input
                     type="text"
                     value={editForm.slug}
-                    onChange={(e) => setEditForm((f) => ({ ...f, slug: slugify(e.target.value) }))}
-                    className="bg-[#FAF5EE] border border-[#3D2E27]/25 px-3 py-2 text-sm text-[#3D2E27]"
+                    onChange={(e) =>
+                      setEditForm((f) => ({ ...f, slug: slugify(e.target.value) }))
+                    }
+                    className="border border-[#E8E6E1] bg-[#FAF9F7] px-3 py-2 text-sm text-[#181715] focus:border-[#181715] focus:outline-none"
                   />
                   <input
                     type="number"
                     min={0}
                     value={editForm.display_order}
                     onChange={(e) =>
-                      setEditForm((f) => ({ ...f, display_order: Number(e.target.value) }))
+                      setEditForm((f) => ({
+                        ...f,
+                        display_order: Number(e.target.value),
+                      }))
                     }
-                    className="bg-[#FAF5EE] border border-[#3D2E27]/25 px-3 py-2 text-sm text-[#3D2E27]"
+                    className="border border-[#E8E6E1] bg-[#FAF9F7] px-3 py-2 text-sm text-[#181715] focus:border-[#181715] focus:outline-none"
                   />
                 </div>
               ) : (
                 <div className="flex-1">
-                  <p className="font-serif text-xl text-[#3D2E27]">{cat.name}</p>
-                  <p className="font-sans text-[11px] text-[#7D675B]">
-                    slug: <span className="text-[#5A463B]">{cat.slug}</span> · ordem:{' '}
-                    <span className="text-[#5A463B]">{cat.display_order}</span>
+                  <p className="font-serif text-xl text-[#181715]">{cat.name}</p>
+                  <p className="font-sans text-[11px] text-[#5C5954]">
+                    slug: <span className="text-[#4A4742]">{cat.slug}</span> · ordem:{' '}
+                    <span className="text-[#4A4742]">{cat.display_order}</span>
                   </p>
                 </div>
               )}
@@ -182,14 +194,14 @@ export default function CategoryManager({ categories, onRefresh, onNotify }) {
                       type="button"
                       disabled={isSaving}
                       onClick={() => handleSaveEdit(cat.id)}
-                      className="cursor-pointer bg-[#3D2E27] text-[#FDFBF7] px-3.5 py-1.5 text-[10px] tracking-[0.2em] uppercase"
+                      className="cursor-pointer bg-[#181715] px-3.5 py-1.5 text-[10px] uppercase tracking-[0.2em] text-[#FAF9F7]"
                     >
                       {isSaving ? 'Salvando...' : 'Salvar'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
-                      className="cursor-pointer text-[10px] tracking-[0.2em] uppercase text-[#5A463B]"
+                      className="cursor-pointer text-[10px] uppercase tracking-[0.2em] text-[#5C5954]"
                     >
                       Cancelar
                     </button>
@@ -199,7 +211,7 @@ export default function CategoryManager({ categories, onRefresh, onNotify }) {
                     <button
                       type="button"
                       onClick={() => startEdit(cat)}
-                      className="cursor-pointer text-[10px] tracking-[0.2em] uppercase text-[#5A463B] hover:text-[#3D2E27]"
+                      className="cursor-pointer text-[10px] uppercase tracking-[0.2em] text-[#4A4742] hover:text-[#181715]"
                     >
                       Editar
                     </button>
@@ -207,7 +219,7 @@ export default function CategoryManager({ categories, onRefresh, onNotify }) {
                       type="button"
                       disabled={isSaving}
                       onClick={() => handleDelete(cat)}
-                      className="cursor-pointer text-[10px] tracking-[0.2em] uppercase text-[#9E3B2B]/80 hover:text-[#9E3B2B]"
+                      className="cursor-pointer text-[10px] uppercase tracking-[0.2em] text-[#9E3B2B]/80 hover:text-[#9E3B2B]"
                     >
                       Excluir
                     </button>

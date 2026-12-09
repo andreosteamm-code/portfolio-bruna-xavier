@@ -12,6 +12,7 @@ const MAIN_WEBP_QUALITY = 0.82
 const THUMB_MAX_DIMENSION = 800
 const THUMB_WEBP_QUALITY = 0.82
 const WATERMARK_TEXT = 'BRUNA XAVIER'
+const MAX_HOME_SHOWCASE_PER_CATEGORY = 4
 
 function ensureClient() {
   if (!isSupabaseConfigured || !supabase) {
@@ -294,6 +295,7 @@ export async function uploadOptimizedPhoto({
         thumb_url,
         display_order,
         is_cover,
+        show_on_home,
         created_at,
         category:categories ( id, name, slug, display_order )
       `
@@ -373,15 +375,92 @@ export async function setCoverPhoto(photoId, categoryId) {
     .from('photos')
     .update({ is_cover: false })
     .eq('category_id', categoryId)
+    .neq('id', photoId)
 
   if (resetError) throw resetError
 
   const { error: setError } = await client
     .from('photos')
-    .update({ is_cover: true })
+    .update({ is_cover: true, show_on_home: true })
     .eq('id', photoId)
 
   if (setError) throw setError
+
+  const { data: showcasePhotos, error: listError } = await client
+    .from('photos')
+    .select('id, is_cover, display_order, created_at')
+    .eq('category_id', categoryId)
+    .eq('show_on_home', true)
+    .order('is_cover', { ascending: false })
+    .order('display_order', { ascending: true })
+    .order('created_at', { ascending: true })
+
+  if (listError) throw listError
+
+  let demotedIds = []
+  if (showcasePhotos && showcasePhotos.length > MAX_HOME_SHOWCASE_PER_CATEGORY) {
+    const nonCovers = showcasePhotos.filter((p) => p.id !== photoId && !p.is_cover)
+    demotedIds = nonCovers
+      .slice(MAX_HOME_SHOWCASE_PER_CATEGORY - 1)
+      .map((p) => p.id)
+
+    if (demotedIds.length > 0) {
+      const { error: demoteError } = await client
+        .from('photos')
+        .update({ show_on_home: false })
+        .in('id', demotedIds)
+
+      if (demoteError) throw demoteError
+    }
+  }
+
+  return { coverId: photoId, demotedIds }
+}
+
+export async function togglePhotoHomeShowcase(photoId, categoryId, nextValue) {
+  const client = ensureClient()
+  const desired = Boolean(nextValue)
+
+  const { data: currentPhoto, error: fetchError } = await client
+    .from('photos')
+    .select('id, category_id, is_cover, show_on_home')
+    .eq('id', photoId)
+    .single()
+
+  if (fetchError) throw fetchError
+
+  if (!desired && currentPhoto.is_cover) {
+    throw new Error(
+      'A foto de capa é exibida automaticamente em 1º lugar na vitrine da Home. Defina outra capa antes de removê-la.'
+    )
+  }
+
+  if (desired) {
+    const { data: activeShowcase, error: countError } = await client
+      .from('photos')
+      .select('id')
+      .eq('category_id', categoryId)
+      .eq('show_on_home', true)
+      .neq('id', photoId)
+
+    if (countError) throw countError
+
+    if ((activeShowcase?.length || 0) >= MAX_HOME_SHOWCASE_PER_CATEGORY) {
+      throw new Error(
+        'Limite de 4 fotos na vitrine desta categoria. Desmarque uma antes de escolher outra.'
+      )
+    }
+  }
+
+  const { data, error } = await client
+    .from('photos')
+    .update({ show_on_home: desired })
+    .eq('id', photoId)
+    .select('id, is_cover, show_on_home')
+    .single()
+
+  if (error) throw error
+  return data
 }
 
 export async function updatePhotoTitle(photoId, title) {

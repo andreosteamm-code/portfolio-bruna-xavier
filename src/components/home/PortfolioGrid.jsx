@@ -9,6 +9,7 @@ import {
 
 const MAX_TILT_DEG = 3.5;
 const TILT_SPRING = { stiffness: 260, damping: 24, mass: 0.5 };
+const HOME_SHOWCASE_LIMIT = 4;
 
 function formatEditorialCaption(title) {
   if (!title || typeof title !== 'string') return '';
@@ -29,6 +30,49 @@ function formatEditorialCaption(title) {
   }
 
   return cleaned;
+}
+
+function comparePhotosByOrder(a, b) {
+  const orderA = typeof a.display_order === 'number' ? a.display_order : 9999;
+  const orderB = typeof b.display_order === 'number' ? b.display_order : 9999;
+  if (orderA !== orderB) return orderA - orderB;
+
+  const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
+  const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
+  return timeA - timeB;
+}
+
+function selectCategoryShowcase(categoryPhotos) {
+  const sorted = [...categoryPhotos].sort(comparePhotosByOrder);
+  const selected = [];
+  const seen = new Set();
+
+  // 1. Foto de capa sempre em 1º lugar
+  const cover = sorted.find((photo) => Boolean(photo.is_cover));
+  if (cover) {
+    selected.push(cover);
+    seen.add(cover.id);
+  }
+
+  // 2. Demais fotos marcadas com show_on_home = true
+  for (const photo of sorted) {
+    if (selected.length >= HOME_SHOWCASE_LIMIT) break;
+    if (!seen.has(photo.id) && Boolean(photo.show_on_home)) {
+      selected.push(photo);
+      seen.add(photo.id);
+    }
+  }
+
+  // 3. Fallback automático até completar 4 fotos
+  for (const photo of sorted) {
+    if (selected.length >= HOME_SHOWCASE_LIMIT) break;
+    if (!seen.has(photo.id)) {
+      selected.push(photo);
+      seen.add(photo.id);
+    }
+  }
+
+  return selected;
 }
 
 function useFinePointer() {
@@ -61,6 +105,7 @@ function PortfolioCard({
   index,
   categoryName,
   editorialTitle,
+  uniformAspect = false,
   isDimmed,
   isFinePointer,
   prefersReducedMotion,
@@ -172,8 +217,8 @@ function PortfolioCard({
             : undefined
         }
         className={`relative w-full overflow-hidden bg-[#EFECE7] transition-shadow duration-300 ${
-          canTilt && isCardHovered ? 'will-change-transform' : ''
-        } ${
+          uniformAspect ? 'aspect-[3/4]' : ''
+        } ${canTilt && isCardHovered ? 'will-change-transform' : ''} ${
           canTilt
             ? 'group-hover:shadow-[0_18px_40px_-16px_rgba(24,23,21,0.28)]'
             : ''
@@ -182,7 +227,9 @@ function PortfolioCard({
         <motion.div
           layoutId={prefersReducedMotion ? undefined : `photo-${photo.id}`}
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="relative w-full overflow-hidden"
+          className={`relative w-full overflow-hidden ${
+            uniformAspect ? 'h-full' : ''
+          }`}
         >
           <img
             src={photo.url || photo.thumb_url}
@@ -197,9 +244,9 @@ function PortfolioCard({
             draggable={false}
             onContextMenu={preventImageAction}
             onDragStart={preventImageAction}
-            className={`block h-auto w-full align-top transition-transform duration-500 ease-out ${
-              prefersReducedMotion ? '' : 'md:group-hover:scale-[1.02]'
-            }`}
+            className={`block w-full align-top transition-transform duration-500 ease-out ${
+              uniformAspect ? 'h-full object-cover' : 'h-auto'
+            } ${prefersReducedMotion ? '' : 'md:group-hover:scale-[1.02]'}`}
           />
 
           {/* Reflexo sutil acompanhando o cursor (apenas desktop com ponteiro fino) */}
@@ -253,45 +300,73 @@ export default function PortfolioGrid({
 }) {
   const prefersReducedMotion = useReducedMotion();
   const isFinePointer = useFinePointer();
-  const [internalCategory, setInternalCategory] = useState('all');
+  const [internalCategory, setInternalCategory] = useState('home');
   const [hoveredPhotoId, setHoveredPhotoId] = useState(null);
 
   const activeCategory =
     controlledCategory !== undefined ? controlledCategory : internalCategory;
 
-  const handleSelectCategory = (slug) => {
+  const scrollToPortfolioTop = () => {
+    if (typeof window === 'undefined') return;
+    const section = document.getElementById('portfolio');
+    if (!section) return;
+    const targetTop = section.getBoundingClientRect().top + window.scrollY - 64;
+    window.scrollTo({
+      top: Math.max(0, targetTop),
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  };
+
+  const handleSelectCategory = (categoryId, shouldScroll = false) => {
+    setHoveredPhotoId(null);
     if (onCategoryChange) {
-      onCategoryChange(slug);
+      onCategoryChange(categoryId);
     } else {
-      setInternalCategory(slug);
+      setInternalCategory(categoryId);
+    }
+    if (shouldScroll) {
+      scrollToPortfolioTop();
     }
   };
 
-  const categoryMap = useMemo(() => {
-    const map = new Map();
-    categories.forEach((cat) => {
-      map.set(cat.id, cat.name);
-      if (cat.slug) map.set(cat.slug, cat.name);
-    });
-    return map;
-  }, [categories]);
-
-  const featuredPhotos = useMemo(
-    () => photos.filter((photo) => Boolean(photo.is_cover)),
-    [photos]
+  const orderedCategories = useMemo(
+    () =>
+      [...categories].sort(
+        (a, b) => (a.display_order ?? 9999) - (b.display_order ?? 9999)
+      ),
+    [categories]
   );
 
-  const tabs = useMemo(() => {
-    const baseTabs = [
-      { id: 'all', label: 'Todos', count: photos.length },
-      { id: 'featured', label: 'Destaques', count: featuredPhotos.length },
-    ];
+  const categoryBlocks = useMemo(() => {
+    return orderedCategories
+      .map((cat) => {
+        const allPhotos = photos
+          .filter(
+            (photo) =>
+              photo.category_id === cat.id ||
+              photo.category_slug === cat.slug ||
+              photo.category?.slug === cat.slug
+          )
+          .sort(comparePhotosByOrder);
 
-    const dynamicTabs = categories.map((cat) => {
+        return {
+          category: cat,
+          allPhotos,
+          showcasePhotos: selectCategoryShowcase(allPhotos),
+        };
+      })
+      .filter((block) => block.allPhotos.length > 0);
+  }, [orderedCategories, photos]);
+
+  const tabs = useMemo(() => {
+    const dynamicTabs = orderedCategories.map((cat) => {
       const count = photos.filter(
         (photo) =>
-          photo.category_id === cat.id || photo.category_slug === cat.slug
+          photo.category_id === cat.id ||
+          photo.category_slug === cat.slug ||
+          photo.category?.slug === cat.slug
       ).length;
+
       return {
         id: cat.id,
         label: cat.name,
@@ -299,24 +374,34 @@ export default function PortfolioGrid({
       };
     });
 
-    return [...baseTabs, ...dynamicTabs];
-  }, [categories, photos, featuredPhotos]);
+    return [{ id: 'home', label: 'Início', count: photos.length }, ...dynamicTabs];
+  }, [orderedCategories, photos]);
 
-  const filteredPhotos = useMemo(() => {
-    if (activeCategory === 'all') return photos;
-    if (activeCategory === 'featured') {
-      return featuredPhotos.length > 0 ? featuredPhotos : photos;
-    }
-    return photos.filter(
-      (photo) =>
-        photo.category_id === activeCategory ||
-        photo.category_slug === activeCategory
-    );
-  }, [activeCategory, photos, featuredPhotos]);
+  const activeCategoryObj = useMemo(
+    () =>
+      orderedCategories.find(
+        (cat) => cat.id === activeCategory || cat.slug === activeCategory
+      ) ?? null,
+    [orderedCategories, activeCategory]
+  );
 
-  const handleOpenPhoto = (index) => {
+  const filteredCategoryPhotos = useMemo(() => {
+    if (activeCategory === 'home') return [];
+    return photos
+      .filter(
+        (photo) =>
+          photo.category_id === activeCategory ||
+          photo.category_slug === activeCategory ||
+          (activeCategoryObj &&
+            (photo.category_id === activeCategoryObj.id ||
+              photo.category?.slug === activeCategoryObj.slug))
+      )
+      .sort(comparePhotosByOrder);
+  }, [activeCategory, activeCategoryObj, photos]);
+
+  const handleOpenCategoryLightbox = (photoList, startIndex) => {
     if (typeof onOpenLightbox === 'function') {
-      onOpenLightbox(filteredPhotos, index);
+      onOpenLightbox(photoList, startIndex);
     }
   };
 
@@ -331,19 +416,19 @@ export default function PortfolioGrid({
       style={{ fontFamily: "'Montserrat', sans-serif" }}
     >
       {/* Frase de posicionamento discreta */}
-      <div className="mx-auto max-w-[1600px] px-4 pb-2 pt-1 text-center sm:px-8">
+      <div className="mx-auto max-w-[1600px] px-4 pb-2.5 pt-1 text-center sm:px-8">
         <p className="text-[11px] font-normal tracking-[0.12em] text-[#4A4742] sm:text-[12px]">
           Retratos, ensaios e fotografia editorial em Florianópolis
         </p>
       </div>
 
-      {/* Barra de categorias sticky */}
-      <div className="sticky top-16 z-30 w-full border-b border-[#E8E6E1] bg-[#FAF9F7]/90 backdrop-blur-sm">
-        <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
+      {/* Barra de categorias sticky com filtro clicável evidente */}
+      <div className="sticky top-16 z-30 w-full border-b border-[#E8E6E1] bg-[#FAF9F7]/95 backdrop-blur-sm">
+        <div className="relative mx-auto max-w-[1600px] px-4 sm:px-8">
           <div
             role="tablist"
             aria-label="Categorias do portfólio"
-            className="flex items-center gap-6 overflow-x-auto py-3.5 [scrollbar-width:none] sm:justify-center sm:gap-8 [&::-webkit-scrollbar]:hidden"
+            className="no-scrollbar flex items-center gap-2 overflow-x-auto py-3 pr-10 [scrollbar-width:none] sm:justify-center sm:gap-2.5 sm:pr-0 [&::-webkit-scrollbar]:hidden"
           >
             {tabs.map((tab) => {
               const isActive = activeCategory === tab.id;
@@ -353,93 +438,209 @@ export default function PortfolioGrid({
                   type="button"
                   role="tab"
                   aria-selected={isActive}
-                  onClick={() => handleSelectCategory(tab.id)}
-                  className={`group relative shrink-0 cursor-pointer pb-1 text-[11px] font-medium uppercase tracking-[0.16em] transition-colors duration-200 focus:outline-none sm:text-[12px] ${
+                  onClick={() => handleSelectCategory(tab.id, false)}
+                  className={`shrink-0 cursor-pointer rounded-full px-4 py-1.5 text-[11px] font-medium uppercase tracking-[0.14em] transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#181715] focus-visible:ring-offset-1 ${
                     isActive
-                      ? 'text-[#181715]'
-                      : 'text-[#4A4742] hover:text-[#181715]'
+                      ? 'border border-[#181715] bg-[#181715] text-[#FAF9F7]'
+                      : 'border border-[#181715]/15 bg-transparent text-[#4A4742] hover:border-[#181715]/50 hover:text-[#181715]'
                   }`}
                 >
-                  <span className="inline-flex items-baseline gap-1.5">
-                    <span>{tab.label}</span>
-                    <span
-                      className={`text-[10px] font-normal tabular-nums transition-opacity duration-200 ${
-                        isActive
-                          ? 'opacity-100'
-                          : 'opacity-0 md:group-hover:opacity-100'
-                      }`}
-                    >
-                      {String(tab.count).padStart(2, '0')}
-                    </span>
-                  </span>
-
-                  {isActive && (
-                    <motion.span
-                      layoutId={
-                        prefersReducedMotion ? undefined : 'active-category-tab'
-                      }
-                      transition={{ duration: 0.25, ease: 'easeOut' }}
-                      className="absolute inset-x-0 -bottom-[15px] h-[1.5px] bg-[#181715]"
-                    />
-                  )}
+                  {tab.label}
                 </button>
               );
             })}
           </div>
+
+          {/* Degradê sutil à direita no mobile indicando rolagem horizontal */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-[#FAF9F7] via-[#FAF9F7]/85 to-transparent sm:hidden"
+          />
         </div>
       </div>
 
-      {/* Grade contínua sem espaçamento (gap-0) */}
+      {/* Conteúdo */}
       {loading ? (
-        <div className="w-full columns-2 gap-0 md:columns-3 lg:columns-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div
-              key={i}
-              className={`mb-0 w-full animate-pulse bg-[#EFECE7] ${
-                i % 2 === 0 ? 'aspect-[3/4]' : 'aspect-[4/5]'
-              }`}
-            />
+        <div className="space-y-12 pt-8 sm:space-y-16 sm:pt-10">
+          {[0, 1].map((skeletonBlock) => (
+            <div key={skeletonBlock}>
+              <div className="mx-auto mb-4 flex max-w-[1440px] items-baseline justify-between px-4 sm:px-8 md:px-12">
+                <div className="h-7 w-40 animate-pulse bg-[#EFECE7]" />
+                <div className="h-4 w-20 animate-pulse bg-[#EFECE7]" />
+              </div>
+              <div className="grid w-full grid-cols-2 gap-0 lg:grid-cols-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="aspect-[3/4] w-full animate-pulse bg-[#EFECE7]"
+                  />
+                ))}
+              </div>
+            </div>
           ))}
         </div>
-      ) : filteredPhotos.length === 0 ? (
-        <div className="mx-auto max-w-md px-4 py-24 text-center">
-          <p className="text-[12px] uppercase tracking-[0.16em] text-[#4A4742]">
-            Nenhuma fotografia disponível nesta categoria.
-          </p>
-        </div>
-      ) : (
-        <div
-          className="w-full columns-2 gap-0 md:columns-3 lg:columns-4"
-          onMouseLeave={isFinePointer ? () => setHoveredPhotoId(null) : undefined}
-        >
-          {filteredPhotos.map((photo, index) => {
-            const isDimmed =
-              isFinePointer &&
-              hoveredPhotoId !== null &&
-              hoveredPhotoId !== photo.id;
-            const categoryName =
-              photo.category_name ||
-              categoryMap.get(photo.category_id) ||
-              categoryMap.get(photo.category_slug) ||
-              '';
-            const editorialTitle = formatEditorialCaption(photo.title);
+      ) : activeCategory === 'home' ? (
+        categoryBlocks.length === 0 ? (
+          <div className="mx-auto max-w-md px-4 py-24 text-center">
+            <p className="text-[12px] uppercase tracking-[0.16em] text-[#4A4742]">
+              Nenhuma fotografia publicada ainda.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-12 pt-8 sm:space-y-16 sm:pt-10">
+            {categoryBlocks.map((block) => (
+              <div key={block.category.id} className="w-full">
+                {/* Cabeçalho do bloco da categoria */}
+                <div className="mx-auto mb-4 flex max-w-[1440px] items-baseline justify-between gap-4 px-4 sm:px-8 md:px-12">
+                  <div className="flex min-w-0 items-baseline gap-3">
+                    <h2
+                      className="truncate font-serif text-2xl font-light text-[#181715] sm:text-3xl"
+                      style={{ fontFamily: "'Cormorant Garamond', serif" }}
+                    >
+                      {block.category.name}
+                    </h2>
+                    <span className="shrink-0 text-[11px] font-normal tracking-[0.1em] text-[#5C5954]">
+                      {block.allPhotos.length}{' '}
+                      {block.allPhotos.length === 1 ? 'foto' : 'fotos'}
+                    </span>
+                  </div>
 
-            return (
-              <PortfolioCard
-                key={photo.id}
-                photo={photo}
-                index={index}
-                categoryName={categoryName}
-                editorialTitle={editorialTitle}
-                isDimmed={isDimmed}
-                isFinePointer={isFinePointer}
-                prefersReducedMotion={prefersReducedMotion}
-                onHoverStart={setHoveredPhotoId}
-                onOpen={handleOpenPhoto}
-                preventImageAction={preventImageAction}
-              />
-            );
-          })}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSelectCategory(block.category.id, true)
+                    }
+                    className="shrink-0 cursor-pointer text-[11px] font-medium uppercase tracking-[0.16em] text-[#4A4742] transition-colors duration-200 hover:text-[#181715] focus:outline-none focus-visible:underline"
+                  >
+                    Ver todos →
+                  </button>
+                </div>
+
+                {/* Grade uniforme 2x2 (mobile) / 1x4 (desktop) sem espaçamento */}
+                <div
+                  className="grid w-full grid-cols-2 gap-0 lg:grid-cols-4"
+                  onMouseLeave={
+                    isFinePointer ? () => setHoveredPhotoId(null) : undefined
+                  }
+                >
+                  {block.showcasePhotos.map((photo) => {
+                    const lightboxIndex = block.allPhotos.findIndex(
+                      (item) => item.id === photo.id
+                    );
+                    const isDimmed =
+                      isFinePointer &&
+                      hoveredPhotoId !== null &&
+                      hoveredPhotoId !== photo.id;
+
+                    return (
+                      <PortfolioCard
+                        key={photo.id}
+                        photo={photo}
+                        index={lightboxIndex >= 0 ? lightboxIndex : 0}
+                        categoryName={block.category.name}
+                        editorialTitle={formatEditorialCaption(photo.title)}
+                        uniformAspect
+                        isDimmed={isDimmed}
+                        isFinePointer={isFinePointer}
+                        prefersReducedMotion={prefersReducedMotion}
+                        onHoverStart={setHoveredPhotoId}
+                        onOpen={(idx) =>
+                          handleOpenCategoryLightbox(block.allPhotos, idx)
+                        }
+                        preventImageAction={preventImageAction}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      ) : (
+        <div className="w-full">
+          {/* Cabeçalho discreto da categoria filtrada */}
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-8 sm:py-6 md:px-12">
+            <button
+              type="button"
+              onClick={() => handleSelectCategory('home', true)}
+              className="cursor-pointer text-[11px] font-medium uppercase tracking-[0.16em] text-[#4A4742] transition-colors duration-200 hover:text-[#181715] focus:outline-none focus-visible:underline"
+            >
+              ← Voltar para todas as categorias
+            </button>
+
+            {activeCategoryObj && (
+              <div className="flex items-baseline gap-3">
+                <h2
+                  className="font-serif text-2xl font-light text-[#181715] sm:text-3xl"
+                  style={{ fontFamily: "'Cormorant Garamond', serif" }}
+                >
+                  {activeCategoryObj.name}
+                </h2>
+                <span className="text-[11px] font-normal tracking-[0.1em] text-[#5C5954]">
+                  {filteredCategoryPhotos.length}{' '}
+                  {filteredCategoryPhotos.length === 1 ? 'foto' : 'fotos'}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {filteredCategoryPhotos.length === 0 ? (
+            <div className="mx-auto max-w-md px-4 py-20 text-center">
+              <p className="text-[12px] uppercase tracking-[0.16em] text-[#4A4742]">
+                Nenhuma fotografia disponível nesta categoria.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Grade masonry contínua sem espaçamento preservando proporções naturais */}
+              <div
+                className="w-full columns-2 gap-0 md:columns-3 lg:columns-4"
+                onMouseLeave={
+                  isFinePointer ? () => setHoveredPhotoId(null) : undefined
+                }
+              >
+                {filteredCategoryPhotos.map((photo, index) => {
+                  const isDimmed =
+                    isFinePointer &&
+                    hoveredPhotoId !== null &&
+                    hoveredPhotoId !== photo.id;
+                  const categoryName =
+                    activeCategoryObj?.name || photo.category?.name || '';
+                  const editorialTitle = formatEditorialCaption(photo.title);
+
+                  return (
+                    <PortfolioCard
+                      key={photo.id}
+                      photo={photo}
+                      index={index}
+                      categoryName={categoryName}
+                      editorialTitle={editorialTitle}
+                      uniformAspect={false}
+                      isDimmed={isDimmed}
+                      isFinePointer={isFinePointer}
+                      prefersReducedMotion={prefersReducedMotion}
+                      onHoverStart={setHoveredPhotoId}
+                      onOpen={(idx) =>
+                        handleOpenCategoryLightbox(filteredCategoryPhotos, idx)
+                      }
+                      preventImageAction={preventImageAction}
+                    />
+                  );
+                })}
+              </div>
+
+              {/* Retorno discreto no rodapé da categoria */}
+              <div className="mx-auto max-w-[1440px] px-4 pt-10 text-center sm:px-8">
+                <button
+                  type="button"
+                  onClick={() => handleSelectCategory('home', true)}
+                  className="cursor-pointer border border-[#181715]/15 px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.16em] text-[#4A4742] transition-colors duration-200 hover:border-[#181715] hover:text-[#181715]"
+                >
+                  ← Voltar para todas as categorias
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
     </section>
